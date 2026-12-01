@@ -1,0 +1,2 @@
+/* Public browser demo: no ads, advertising SDK or simulated ad rewards. */
+var Ads={init:function(){},setMenuVisible:function(){},canShowRevive:function(){return false},isBreakDue:function(){return false},preloadBreak:function(){},showBreak:async function(){},showRevive:async function(){return 'unavailable'},showRewarded:async function(){return 'unavailable'},changeConsent:async function(){},busy:false,isNative:false,canChangeConsent:false,consentAllowed:false};
