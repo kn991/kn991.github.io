@@ -1,6 +1,7 @@
 /* The original gameplay runs unchanged. Only browser-specific measurement lives here. */
 (function(){
  I18N.set('en');
+ I18N.locked = true;
  var runs=0,activeSeconds=0,sent30=false,runSeconds=0;
  function event(name,params){if(window.VoidlineAnalytics)VoidlineAnalytics.track(name,params)}
  var start=Game.start;Game.start=function(){start.apply(Game,arguments);runs++;runSeconds=0;event('game_start',{run_number:runs});if(runs>1)event('repeat_run',{run_number:runs})};

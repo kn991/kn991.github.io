@@ -16,7 +16,7 @@ canvas{display:block;touch-action:none}
 .layer.show{opacity:1}
 .layer.dim{background:rgba(3,5,14,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 
-.title{font-size:min(14.5vw,74px);font-weight:800;letter-spacing:.16em;line-height:.95;
+.title{font-size:min(13.2vw,74px);font-weight:800;letter-spacing:.16em;line-height:.95;
   color:#eaf6ff;text-shadow:0 0 24px var(--acc,#3df5ff),0 0 60px rgba(61,245,255,.45);
   transform:translateZ(0)}
 .subtitle{margin-top:10px;font-size:14px;letter-spacing:.42em;color:#6d86b8;text-transform:uppercase;font-weight:600}
@@ -179,3 +179,4 @@ canvas{display:block;touch-action:none}
 .privacy-dialog iframe{width:100%;height:min(65vh,580px);border:0;margin-bottom:10px}
 .ad-status{color:#a9c0e8;text-align:center;font-size:13px;line-height:1.35}
 .ad-status:empty{display:none}
+@media(max-height:700px){.panel{padding:16px 16px}.panel h2{margin-bottom:10px;font-size:20px}.tg{padding:9px 4px;font-size:13px}.stat-row{padding:7px 2px;font-size:13px}.spacer{height:10px}}

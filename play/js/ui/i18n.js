@@ -17,6 +17,7 @@ var I18N = (function () {
       doubleSub: 'WATCH AD', double: 'DOUBLE COINS', newbest: 'NEW RECORD',
       paused: 'PAUSED', resume: 'RESUME', quit: 'QUIT RUN',
       tut1: 'TAP TO RELEASE FROM THE ORBIT',
+      tut1Desk: 'SPACE OR CLICK TO RELEASE',
       tut2: 'YOU RE-ATTACH AUTOMATICALLY',
       tut3: 'THE VOID RISES — NEVER STOP CLIMBING',
       sound: 'SOUND FX', music: 'MUSIC', shake: 'SCREEN SHAKE', haptics: 'VIBRATION',
@@ -71,5 +72,12 @@ var I18N = (function () {
     var s = (S[lang] && S[lang][k]) || S.en[k] || k;
     return v === undefined ? s : s.replace('{v}', v);
   }
-  return { t: t, get lang() { return lang; }, set: function (l) { lang = l; Save.d.lang = l; Save.save(); } };
+  var locked = false;
+  return {
+    t: t,
+    get lang() { return lang; },
+    get locked() { return locked; },
+    set locked(v) { locked = !!v; },
+    set: function (l) { lang = l; Save.d.lang = l; Save.save(); }
+  };
 })();

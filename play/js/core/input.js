@@ -37,23 +37,33 @@ var Input = (function () {
     }, { passive: false });
     el.addEventListener('touchcancel', function () { held = false; });
 
-    var usingTouch = false;
-    el.addEventListener('touchstart', function () { usingTouch = true; }, { passive: true });
+    var lastTouchT = 0;
+    el.addEventListener('touchstart', function () { lastTouchT = Date.now(); }, { passive: true });
     el.addEventListener('mousedown', function (e) {
-      if (usingTouch || !isGameSurface(e.target)) return;
+      if (Date.now() - lastTouchT < 700 || !isGameSurface(e.target)) return;
       held = true; holdT = 0; fire(e.clientX, e.clientY);
     });
     window.addEventListener('mouseup', function () { held = false; });
 
     window.addEventListener('keydown', function (e) {
-      if (e.repeat || document.querySelector('dialog[open]') ||
-          (e.target instanceof Element && e.target.closest('button, input, select, a'))) return;
+      if (e.repeat || document.querySelector('dialog[open]')) return;
       var k = e.key;
+      var onBtn = e.target instanceof Element && e.target.closest('button, input, select, a');
+      if (k === 'r' || k === 'R') {
+        if (onBtn && e.target.tagName === 'INPUT') return;
+        if (Input.emitRetry && Input.emitRetry()) { e.preventDefault(); return; }
+      }
+      if (k === 'Escape' || k === 'p' || k === 'P') {
+        Input.emitPause && Input.emitPause();
+        return;
+      }
+      if (onBtn) return;
       if (k === ' ' || k === 'ArrowUp' || k === 'w' || k === 'W' || k === 'Enter') {
-        e.preventDefault(); held = true; holdT = 0; fire(-1, -1);
+        e.preventDefault();
+        if (Input.emitMenuPrimary && Input.emitMenuPrimary()) return;
+        held = true; holdT = 0; fire(-1, -1);
       }
       if (k === 'Shift' || k === 'e' || k === 'E') { Input.emitAction && Input.emitAction(); }
-      if (k === 'Escape' || k === 'p' || k === 'P') { Input.emitPause && Input.emitPause(); }
     });
     window.addEventListener('keyup', function (e) {
       var k = e.key;

@@ -353,15 +353,44 @@ var Draw = (function () {
     var sp = P.speed * (P.node.type === 'boost' ? 1.18 : 1);
     var vx = t.x * sp, vy = t.y * sp;
     var x = P.x, y = P.y, dt = 1 / 34;
-    var g = CFG.GRAVITY * World.S;
-    c.globalCompositeOperation = 'lighter';
+    var g = CFG.GRAVITY * World.S, pr = CFG.PLAYER_R * World.S;
+    var ns = World.nodes, hitNode = null, hitPerf = false, pts = [];
     for (var i = 0; i < 26; i++) {
       vy += g * dt; x += vx * dt; y += vy * dt;
-      if (x < 0 || x > Gfx.W) vx *= -1;
-      var a = (1 - i / 26) * .34;
-      var sz = 2.6 - i * .06;
-      c.fillStyle = U.hsl(P.hue, 100, 84, a);
-      c.beginPath(); c.arc(x, y - st.camY, Math.max(.6, sz * World.S), 0, U.TAU); c.fill();
+      if (x < pr) { x = pr; vx = Math.abs(vx) * .92; }
+      else if (x > Gfx.W - pr) { x = Gfx.W - pr; vx = -Math.abs(vx) * .92; }
+      pts.push(x, y);
+      if (!hitNode) {
+        for (var j = 0; j < ns.length; j++) {
+          var n = ns[j];
+          if (!n.alive || n === P.node) continue;
+          var dx = x - n.x, dy = y - n.y, cr = n.captureR + CFG.GRAB_PAD * World.S;
+          if (dx * dx + dy * dy < cr * cr) {
+            hitNode = n;
+            var vl = Math.sqrt(vx * vx + vy * vy) || 1;
+            hitPerf = (Math.abs(dx * vy - dy * vx) / vl) / n.captureR < CFG.PERFECT_BAND;
+            break;
+          }
+        }
+        if (hitNode) break;
+      }
+    }
+    var dotHue = hitNode ? (hitPerf ? 48 : hitNode.hue) : P.hue;
+    c.globalCompositeOperation = 'lighter';
+    for (var k = 0; k < pts.length; k += 2) {
+      var step = k >> 1;
+      var a = (1 - step / 28) * (hitNode ? .46 : .34);
+      var sz = 2.6 - step * .06;
+      c.fillStyle = U.hsl(dotHue, 100, 84, a);
+      c.beginPath(); c.arc(pts[k], pts[k + 1] - st.camY, Math.max(.6, sz * World.S), 0, U.TAU); c.fill();
+    }
+    if (hitNode) {
+      var hy = hitNode.y - st.camY;
+      if (hy > -160 && hy < Gfx.H + 160) {
+        c.strokeStyle = U.hsl(dotHue, 100, 78, hitPerf ? .5 : .28);
+        c.lineWidth = (hitPerf ? 2 : 1.3) * World.S;
+        c.beginPath(); c.arc(hitNode.x, hy, hitNode.captureR, 0, U.TAU); c.stroke();
+      }
     }
     c.globalCompositeOperation = 'source-over';
   }
@@ -538,6 +567,16 @@ var Draw = (function () {
       c.globalCompositeOperation = 'lighter';
       c.fillStyle = U.hsl(st.biome.h, 90, 62, st.biomeFlash * .12);
       c.fillRect(0, 0, W, H);
+      c.globalCompositeOperation = 'source-over';
+    }
+    var ch = FX.chromaVal();
+    if (ch > .01) {
+      c.globalCompositeOperation = 'lighter';
+      c.strokeStyle = 'hsla(185,100%,65%,' + (ch * .26) + ')';
+      c.lineWidth = 4 * World.S;
+      c.strokeRect(2 + ch * 6, 2, W - 4, H - 4);
+      c.strokeStyle = 'hsla(325,100%,65%,' + (ch * .24) + ')';
+      c.strokeRect(2 - ch * 6, 2, W - 4, H - 4);
       c.globalCompositeOperation = 'source-over';
     }
   }

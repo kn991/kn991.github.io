@@ -8,9 +8,16 @@ var UI = (function () {
     if (html !== undefined) e.innerHTML = html;
     return e;
   }
+  var isTouch = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
   function btn(label, cls, fn, sub) {
     var b = el('button', 'btn ' + (cls || ''), label + (sub ? '<span class="sub">' + sub + '</span>' : ''));
-    b.addEventListener('click', function (e) { e.stopPropagation(); Audio2.ui(); fn(e); });
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      Audio2.unlock();
+      Audio2.ui();
+      if (e.detail > 0) b.blur();
+      fn(e);
+    });
     return b;
   }
   function coinsHtml(n) { return '<span class="coin"></span>' + n; }
@@ -57,12 +64,23 @@ var UI = (function () {
     hud.odWrap = od; hud.odFill = od.querySelector('#odFill'); hud.odLabel = od.querySelector('#odLabel');
 
     var ob = el('button'); ob.id = 'odBtn'; ob.innerHTML = 'OD';
-    ob.addEventListener('click', function (e) { e.stopPropagation(); Game.activateOD(); });
+    ob.addEventListener('click', function (e) {
+      e.stopPropagation();
+      Audio2.unlock();
+      if (e.detail > 0) ob.blur();
+      Game.activateOD();
+    });
     h.appendChild(ob); hud.odBtn = ob;
     Input.addBlocker(ob);
 
     var pb = el('button'); pb.id = 'pauseBtn'; pb.innerHTML = '&#10073;&#10073;';
-    pb.addEventListener('click', function (e) { e.stopPropagation(); Audio2.ui(); pauseGame(); });
+    pb.addEventListener('click', function (e) {
+      e.stopPropagation();
+      Audio2.unlock();
+      Audio2.ui();
+      if (e.detail > 0) pb.blur();
+      pauseGame();
+    });
     h.appendChild(pb); hud.pause = pb;
     Input.addBlocker(pb);
 
@@ -111,7 +129,8 @@ var UI = (function () {
     // tutorial
     if (st.tutorial) {
       hud.tut.classList.add('show');
-      var msg = st.nodesHit === 0 ? T('tut1') : (st.nodesHit === 1 ? T('tut2') : T('tut3'));
+      var t1 = isTouch ? T('tut1') : T('tut1Desk');
+      var msg = st.nodesHit === 0 ? t1 : (st.nodesHit === 1 ? T('tut2') : T('tut3'));
       if (hud.tutTxt.textContent !== msg) hud.tutTxt.textContent = msg;
     } else hud.tut.classList.remove('show');
   }
@@ -141,7 +160,7 @@ var UI = (function () {
     badge.id = 'dailyBadge';
     badge.style.cssText = 'margin-top:14px;font-size:11px;letter-spacing:.2em;color:#ffd166;font-weight:700;height:14px';
 
-    var foot = el('div', 'foot', Ads.isNative ? T('mobileControls') : 'TAP / SPACE &nbsp;·&nbsp; SHIFT = OVERDRIVE');
+    var foot = el('div', 'foot', (Ads.isNative || isTouch) ? T('mobileControls') : 'SPACE / CLICK &nbsp;·&nbsp; SHIFT = OVERDRIVE');
 
     l.appendChild(top); l.appendChild(stats);
     l.appendChild(el('div', 'spacer'));
@@ -214,6 +233,11 @@ var UI = (function () {
     var cr = el('div', 'stat-row');
     cr.innerHTML = '<span>' + T('coins') + '</span><b class="coinline">' + coinsHtml(st.coinsRun) + '</b>';
     goPanel.appendChild(cr);
+    if (st.missionCoins > 0) {
+      var mr = el('div', 'stat-row');
+      mr.innerHTML = '<span style="color:#ffd166">DAILY BONUS</span><b class="coinline">' + coinsHtml('+' + st.missionCoins) + '</b>';
+      goPanel.appendChild(mr);
+    }
     goPanel.appendChild(el('div', 'spacer'));
 
     var c = el('div', 'col');
@@ -389,6 +413,7 @@ var UI = (function () {
     r.innerHTML = '<span>' + label + '</span>';
     r.appendChild(s);
     s.addEventListener('click', function () {
+      Audio2.unlock();
       var on = !s.classList.contains('on');
       s.classList.toggle('on', on); Audio2.ui(); fn(on);
     });
@@ -406,17 +431,19 @@ var UI = (function () {
         d.haptics = v ? 1 : 0; Haptics.enabled = v; if (v) Haptics.grab(); Save.save();
       }));
 
-    var lr = el('div', 'tg');
-    lr.appendChild(el('span', '', T('language')));
-    var lb = el('button', 'btn ghost', I18N.lang === 'ru' ? 'РУССКИЙ' : 'ENGLISH');
-    lb.style.minWidth = '110px';
-    lb.addEventListener('click', function () {
-      I18N.set(I18N.lang === 'ru' ? 'en' : 'ru');
-      Save.flush();
-      Audio2.ui(); location.reload();
-    });
-    lr.appendChild(lb);
-    setPanel.appendChild(lr);
+    if (!I18N.locked) {
+      var lr = el('div', 'tg');
+      lr.appendChild(el('span', '', T('language')));
+      var lb = el('button', 'btn ghost', I18N.lang === 'ru' ? 'РУССКИЙ' : 'ENGLISH');
+      lb.style.minWidth = '110px';
+      lb.addEventListener('click', function () {
+        I18N.set(I18N.lang === 'ru' ? 'en' : 'ru');
+        Save.flush();
+        Audio2.ui(); location.reload();
+      });
+      lr.appendChild(lb);
+      setPanel.appendChild(lr);
+    }
 
     if (Ads.isNative) {
       var privacyRow = el('div', 'row privacy-actions');
@@ -491,6 +518,10 @@ var UI = (function () {
   function onDeath() {
     Missions.ensure();
     Ads.preloadBreak(0);
+    if (Game.st.deathCause === 'quit') {
+      renderGameOver(); show('over');
+      return;
+    }
     setTimeout(function () {
       if (Game.st.mode !== 'dead') return;
       renderGameOver(); show('over');
@@ -511,8 +542,18 @@ var UI = (function () {
     Input.emitPause = function () {
       if (Game.st.mode === 'play') pauseGame();
       else if (Game.st.mode === 'pause') { Game.resume(); hideAll(); }
+      else if (visible && visible !== 'menu' && visible !== 'over') toMenu();
     };
     Input.emitAction = function () { Game.activateOD(); };
+    Input.emitMenuPrimary = function () {
+      if (visible === 'menu' || visible === 'over') { startRun(); return true; }
+      if (visible === 'pause') { Game.resume(); hideAll(); return true; }
+      return false;
+    };
+    Input.emitRetry = function () {
+      if (visible === 'over' || visible === 'pause') { startRun(); return true; }
+      return false;
+    };
 
     Haptics.enabled = !!Save.d.haptics;
     Audio2.setSfx(!!Save.d.sound);

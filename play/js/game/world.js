@@ -55,7 +55,7 @@ var World = (function () {
   }
 
   function mkHazard(kind, y, biome) {
-    var h = { kind: kind, y: y, x: 0, r: 0, t: Math.random() * 10, dead: 0, warn: 0, active: 1 };
+    var h = { kind: kind, y: y, y0: y, x: 0, r: 0, t: Math.random() * 10, dead: 0, warn: 0, active: 1 };
     if (kind === 'mine') {
       h.x = U.rand(W * .12, W * .88); h.r = U.rand(11, 16) * S;
       h.vx = U.rand(-42, 42) * S; h.vy = U.rand(-16, 16) * S;
@@ -142,7 +142,12 @@ var World = (function () {
 
       // free-floating hazards
       var hz = biome.haz * (.45 + diff * .85);
-      if (count > 14 && Math.random() < hz * .55) hazards.push(mkHazard('mine', ny - gap * .4, biome));
+      if (count > 14 && Math.random() < hz * .55) {
+        var mh = mkHazard('mine', ny - gap * .42, biome);
+        // keep clear of neighboring node centers on spawn
+        if (Math.hypot(mh.x - nx, mh.y - ny) < 64 * S) mh.x = nx < W * .5 ? W * .78 : W * .22;
+        hazards.push(mh);
+      }
       if (count > 46 && Math.random() < hz * .3) hazards.push(mkHazard('saw', ny - gap * .5, biome));
       if (count > 76 && Math.random() < hz * .22) hazards.push(mkHazard('beam', ny - gap * .6, biome));
 
@@ -184,6 +189,8 @@ var World = (function () {
         h.x += h.vx * dt; h.y += h.vy * dt;
         if (h.x < h.r + 8 * S || h.x > W - h.r - 8 * S) h.vx *= -1;
         h.x = U.clamp(h.x, h.r + 8 * S, W - h.r - 8 * S);
+        if (h.y < h.y0 - 22 * S || h.y > h.y0 + 22 * S) h.vy *= -1;
+        h.y = U.clamp(h.y, h.y0 - 22 * S, h.y0 + 22 * S);
       } else if (h.kind === 'saw') {
         h.x += h.vx * dt;
         if (h.x < -60 * S || h.x > W + 60 * S) h.vx *= -1;

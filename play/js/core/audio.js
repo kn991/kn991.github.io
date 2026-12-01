@@ -271,7 +271,10 @@ var Audio2 = (function () {
   };
   A.setMusic = function (on) {
     musicOn = !!on; if (!ready) return;
-    musBus.gain.linearRampToValueAtTime(on ? .32 : 0, ctx.currentTime + .25);
+    var t = ctx.currentTime;
+    musBus.gain.cancelScheduledValues(t);
+    musBus.gain.setValueAtTime(musBus.gain.value, t);
+    musBus.gain.linearRampToValueAtTime(on ? .32 : 0, t + .25);
   };
   A.setSfx = function (on) { sfxOn = !!on; };
   A.suspend = function () { if (ctx && ctx.state === 'running') ctx.suspend(); };

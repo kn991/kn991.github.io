@@ -53,11 +53,11 @@ var Missions = (function () {
   }
   var runOds = 0;
   function report(st, earned) {
-    var ms = ensure(), changed = false, earned = 0;
+    var ms = ensure(), changed = false, reward = 0;
     var vals = {
       score: st.score, nodes: earned.nodes, orbs: earned.orbs,
       combo: st.bestCombo, perfects: earned.perfects, runs: earned.runs,
-      ods: runOds, biome: st.biomeIdx
+      ods: runOds, biome: st.biomeIdx + 1
     };
     for (var i = 0; i < ms.length; i++) {
       var m = ms[i]; if (m.done) continue;
@@ -66,13 +66,13 @@ var Missions = (function () {
       if (!p) continue;
       var v = vals[p.stat] || 0;
       m.prog = p.cum ? m.prog + v : Math.max(m.prog, v);
-      if (m.prog >= m.target) { m.prog = m.target; m.done = 1; earned += m.reward; changed = true; }
+      if (m.prog >= m.target) { m.prog = m.target; m.done = 1; reward += m.reward; changed = true; }
       else changed = true;
     }
-    if (earned) { Save.d.coins += earned; }
+    if (reward) { Save.d.coins += reward; }
     runOds = 0;
     if (changed) Save.save();
-    return earned;
+    return reward;
   }
   return {
     ensure: ensure, text: text, report: report,

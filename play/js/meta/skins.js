@@ -20,7 +20,7 @@ var Skins = (function () {
     var d = Save.d;
     if (s.req.type === 'best') return d.best >= s.req.v;
     if (s.req.type === 'combo') return d.bestCombo >= s.req.v;
-    if (s.req.type === 'biome') return d.maxBiome >= s.req.v;
+    if (s.req.type === 'biome') return d.best > 0 && (d.maxBiome + 1) >= s.req.v;
     return false;
   }
   function owned(id) { return Save.d.owned.indexOf(id) >= 0; }

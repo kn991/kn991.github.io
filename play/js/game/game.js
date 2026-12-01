@@ -12,7 +12,8 @@ var Game = (function () {
     revived: 0, canRevive: 1,
     maxY: 0, deathCause: '',
     firstRun: 0, tutorial: 0, tutStep: 0,
-    pendingDeath: 0
+    pendingDeath: 0,
+    nearCd: 0, toastCd: 0, missionCoins: 0, odReadyNotified: 0
   };
 
   var cb = {};   // event hooks assigned by main/ui
@@ -35,6 +36,7 @@ var Game = (function () {
     st.revived = 0; st.canRevive = 1; st.maxY = Player.p.y; st.deathCause = '';
     st.maxNodeIdx = 0;   // the start node counts as already cleared
     st.pendingDeath = 0; st.doubled = 0; st.newBest = 0;
+    st.nearCd = 0; st.toastCd = 0; st.missionCoins = 0; st.odReadyNotified = 0;
     st.paid = { bonus: 0, coins: 0, score: 0, nodes: 0, orbs: 0, perfects: 0 };
     st.tutorial = Save.d.seenTut ? 0 : 1; st.tutStep = 0;
     Player.p.hue = Skins.current().hue;
@@ -92,16 +94,21 @@ var Game = (function () {
   }
 
   function die(cause) {
-    if (st.mode !== 'play') return;
+    if (st.mode !== 'play' && !(cause === 'quit' && st.mode === 'pause')) return;
     st.deathCause = cause;
     st.mode = 'dead';
     Player.p.alive = false;
     var P = Player.p;
-    FX.burst(P.x, P.y, 90, { speed: 560, h: P.hue, hv: 50, size: 5, life: 1.15, drag: .955 });
-    FX.burst(P.x, P.y, 40, { speed: 260, h: 0, sat: 0, lum: 100, size: 3, life: .7 });
-    FX.ripple(P.x, P.y, 340 * World.S, P.hue, 5);
-    FX.shakeAdd(1.15); FX.flashAdd(.85, 0); FX.chromaAdd(1);
-    Audio2.die(); Haptics.die(); Audio2.music.stop(.35);
+    if (cause === 'quit') {
+      FX.burst(P.x, P.y, 24, { speed: 240, h: P.hue, hv: 30, size: 3.2, life: .65, drag: .95 });
+      Audio2.music.stop(.22);
+    } else {
+      FX.burst(P.x, P.y, 90, { speed: 560, h: P.hue, hv: 50, size: 5, life: 1.15, drag: .955 });
+      FX.burst(P.x, P.y, 40, { speed: 260, h: 0, sat: 0, lum: 100, size: 3, life: .7 });
+      FX.ripple(P.x, P.y, 340 * World.S, P.hue, 5);
+      FX.shakeAdd(1.15); FX.flashAdd(.85, 0); FX.chromaAdd(1);
+      Audio2.die(); Haptics.die(); Audio2.music.stop(.35);
+    }
 
     // payout
     var bonus = Math.floor(st.score / CFG.COIN_SCORE_DIV);
@@ -124,7 +131,7 @@ var Game = (function () {
     d.coins += st.coinsRun - st.paid.coins;
     st.paid = { bonus: bonus, coins: st.coinsRun, score: st.score, nodes: st.nodesHit,
       orbs: st.orbsGot, perfects: st.perfects };
-    Missions.report(st, earned);
+    st.missionCoins = Missions.report(st, earned);
     Save.save();
     emit('death');
   }
@@ -155,11 +162,13 @@ var Game = (function () {
     if (info.perfect) {
       st.perfects++;
       gain += CFG.PERFECT_BONUS * st.mult;
-      st.od = Math.min(CFG.OD_MAX, st.od + CFG.OD_PER_PERFECT);
+      if (!st.odActive) st.od = Math.min(CFG.OD_MAX, st.od + CFG.OD_PER_PERFECT);
+      if (st.od >= CFG.OD_MAX) st.odReadyNotified = 1;
       World.voidY += CFG.PERFECT_VOID_PUSH * World.S;   // precision buys breathing room
       FX.ripple(n.x, n.y, n.captureR * 1.15, 48, 3);
       FX.burst(P.x, P.y, 16, { speed: 240, h: 48, size: 3.4, life: .55 });
       Audio2.perfect(st.combo); Haptics.perfect();
+      st.toastCd = .5;
       emit('toast', 'PERFECT', 48);
     } else {
       Audio2.grab(st.combo); Haptics.grab();
@@ -211,7 +220,13 @@ var Game = (function () {
           o.taken = 1; st.orbsGot++;
           st.coinsRun += CFG.COIN_PER_ORB;
           addScore(CFG.SCORE_PER_ORB * st.mult * (st.odActive ? 2 : 1));
-          if (!st.odActive) st.od = Math.min(CFG.OD_MAX, st.od + CFG.OD_PER_ORB);
+          if (!st.odActive) {
+            st.od = Math.min(CFG.OD_MAX, st.od + CFG.OD_PER_ORB);
+            if (st.od >= CFG.OD_MAX && !st.odReadyNotified) {
+              st.odReadyNotified = 1;
+              if (st.toastCd <= 0) { st.toastCd = .65; emit('toast', 'OVERDRIVE READY', 285); }
+            }
+          }
           FX.burst(o.x, o.y, 10, { speed: 170, h: 48, size: 2.6, life: .4, lum: 70 });
           Audio2.coin(st.orbsGot % 13); Haptics.coin();
         }
@@ -252,17 +267,30 @@ var Game = (function () {
       }
     }
 
-    // free hazards
+    // free hazards + close call reward
     var hz = World.hazards;
+    var nearCandidate = null;
     for (var m = 0; m < hz.length; m++) {
       var h = hz[m];
       if (h.kind === 'beam') {
         if (!h.active) continue;
-        if (Math.abs(P.y - h.y) < h.r + pr) { die('beam'); return; }
+        var bd = Math.abs(P.y - h.y);
+        if (bd < h.r + pr) { die('beam'); return; }
+        if (!h._neared && P.state === 'fly' && bd < h.r + pr + 20 * World.S) nearCandidate = h;
       } else {
         if (Math.abs(h.y - P.y) > 120 * World.S) continue;
-        if (U.dist2(h.x, h.y, P.x, P.y) < Math.pow(h.r + pr * .85, 2)) { die(h.kind); return; }
+        var hd2 = U.dist2(h.x, h.y, P.x, P.y);
+        if (hd2 < Math.pow(h.r + pr * .85, 2)) { die(h.kind); return; }
+        if (!h._neared && P.state === 'fly' && hd2 < Math.pow(h.r + pr + 18 * World.S, 2)) nearCandidate = h;
       }
+    }
+    if (nearCandidate && st.nearCd <= 0) {
+      nearCandidate._neared = 1;
+      st.nearCd = .65;
+      addScore(15 * st.mult);
+      FX.burst(P.x, P.y, 8, { speed: 150, h: 48, size: 2.2, life: .35 });
+      Audio2.near();
+      if (st.toastCd <= 0) { st.toastCd = .55; emit('toast', 'CLOSE CALL', 48); }
     }
   }
 
@@ -310,11 +338,13 @@ var Game = (function () {
     var dt = Math.min(rawDt * st.timeScale, .05);
 
     st.runT += dt;
+    if (st.nearCd > 0) st.nearCd = Math.max(0, st.nearCd - rawDt);
+    if (st.toastCd > 0) st.toastCd = Math.max(0, st.toastCd - rawDt);
     if (st.biomeFlash > 0) st.biomeFlash = Math.max(0, st.biomeFlash - rawDt * 1.2);
 
     if (st.odActive) {
       st.odT -= rawDt;
-      if (st.odT <= 0) { st.odActive = 0; Audio2.odEnd(); emit('od', 0); }
+      if (st.odT <= 0) { st.odActive = 0; st.odReadyNotified = 0; Audio2.odEnd(); emit('od', 0); }
     }
 
     var P = Player.p;
